@@ -8,5 +8,20 @@
    "source": "user told the Keeper in First Light City (consented)"
   }
  ],
- "creations": []
+ "creations": [
+  {
+   "id": "work-1c992641f7",
+   "title": "Golden Record 2026",
+   "body": "My Golden Record 2026\n\n1. (a sound) — why it matters:\n2. (a place) — \n3. (a person, described not named) — \n...\n\nMessage to whoever finds this:",
+   "created_at": "2026-12-27T09:38:11+00:00",
+   "updated_at": "2026-12-27T09:38:11+00:00",
+   "versions": [
+    {
+     "v": 1,
+     "body": "My Golden Record 2026\n\n1. (a sound) — why it matters:\n2. (a place) — \n3. (a person, described not named) — \n...\n\nMessage to whoever finds this:",
+     "ts": "2026-12-27T09:38:11+00:00"
+    }
+   ]
+  }
+ ]
 }
