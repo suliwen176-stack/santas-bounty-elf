@@ -2,7 +2,7 @@
 """HFL — First Light Keeper.
 A personal AI companion that grows a living world around you.
 
-Built from scratch during Fly.io Hack-mas 2026 (Dec 26, 2026 - Jan 1, 2027).
+Adapted and extended during Fly.io Hack-mas 2026 (Dec 26, 2026 - Jan 1, 2027).
 Runs in a Fly.io Sprite. Long-term memory lives OUTSIDE the Sprite:
 every memory and creation is written through the Sprites GitHub connector
 gateway into a structured JSON file in a GitHub repo. The GitHub credential
@@ -19,7 +19,7 @@ Honesty notes (also shown in the UI):
 
 Python standard library only. Zero dependencies.
 """
-import base64, hashlib, html, json, os, re, time, urllib.error, urllib.request
+import base64, copy, hashlib, html, json, os, re, secrets, threading, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -29,6 +29,12 @@ PORT = int(os.environ.get("PORT", "8080"))
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "suliwen176-stack/santas-bounty-elf")
 STATE_PATH = os.environ.get("HFL_STATE_PATH", "hfl/state.json")
 LOCAL_STATE = os.path.join(BASE, "state.local.json")
+# Public judge mode: when 1, visitor writes NEVER reach the GitHub connector.
+# Each browser gets an isolated in-memory session seeded with demo content;
+# the owner's real connector-backed memory is not read or exposed either.
+PUBLIC_SANDBOX = os.environ.get("HFL_PUBLIC_SANDBOX") == "1"
+SANDBOX_TTL = 6 * 3600
+_sessions, _sessions_lock = {}, threading.Lock()
 GATEWAY_LISTS = ["http://sprite.internal/v1/gateway/list",
                  "https://api.sprites.dev/v1/gateway/list"]
 
@@ -69,6 +75,25 @@ def gh(method, path, body=None):
         return json.load(r)
 
 EMPTY = {"memories": [], "creations": []}
+SEED = {"memories": [{"id": "mem-seed-demo",
+        "text": "Demo seed: I keep thinking about ancient civilisations and the ocean.",
+        "kind": "interest", "created_at": "2026-12-27T00:00:00+00:00",
+        "source": "seeded demo memory (sandbox only)"}], "creations": []}
+
+def sandbox_state(session_id):
+    """Return (state, is_new) for this visitor's isolated sandbox session."""
+    now_ts = time.time()
+    with _sessions_lock:
+        for k in [k for k, v in _sessions.items() if now_ts - v["ts"] > SANDBOX_TTL]:
+            del _sessions[k]
+        if session_id and session_id in _sessions:
+            _sessions[session_id]["ts"] = now_ts
+            return _sessions[session_id]["state"], False
+        while len(_sessions) >= 500:  # bound memory: evict least-recently-used session
+            del _sessions[min(_sessions, key=lambda k: _sessions[k]["ts"])]
+        sid = secrets.token_urlsafe(24)
+        _sessions[sid] = {"ts": now_ts, "state": copy.deepcopy(SEED)}
+        return _sessions[sid]["state"], sid
 
 def load_state():
     """Return (state, backend, sha). Backend is 'github-connector' or 'local-file'."""
@@ -97,7 +122,9 @@ def save_state(state, sha, message):
     json.dump(state, open(LOCAL_STATE, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     return "local-file", None
 
-def mutate(message, fn):
+def mutate(message, fn, sandbox=None):
+    if sandbox is not None:  # public judge session: memory-only, no connector write
+        return fn(sandbox), "public-sandbox", None
     state, backend, sha = load_state()
     result = fn(state)
     backend, commit = save_state(state, sha, message)
@@ -258,7 +285,7 @@ suggests where to wander, and helps you make things — at your pace, no streaks
 Only what you explicitly save is remembered.</p>
 <textarea id="interest" rows="3" placeholder="e.g. I keep thinking about ancient civilisations and the ocean…"></textarea>
 <div class="row"><label><input type="checkbox" id="consent"> Save this to my long-term memory
-(stored via the GitHub connector in a public demo repo — no secrets, please)</label></div>
+(owner mode: via the GitHub connector; public sandbox: your session only — no secrets either way)</label></div>
 <div class="row"><button onclick="tell()">Tell the Keeper</button>
 <button class="ghost" onclick="explore()">Where should I wander?</button></div>
 <p class="note" id="tell-result"></p></div>
@@ -298,7 +325,11 @@ async function loadWorld(){const w=await api('/api/world');
   <span class="meta">at ${esc(p.place)}</span><p>${esc(p.body)}</p>
   <button class="small" onclick="joinProject('${p.id}')">Join & draft</button></div>`).join('');}
 async function loadBackend(){const h=await api('/health');const b=$('backend');
- if(h.memory_backend=='github-connector'){b.className='banner ok';
+ if(h.memory_backend=='public-sandbox'){b.className='banner warn';
+  b.innerHTML=`🧪 <b>Public sandbox.</b> Try everything: what you save stays in your own
+  browser session only and is never written to the owner's memory. The real
+  connector-backed persistence (restart-proof, with commit receipts) is shown in the demo video.`;}
+ else if(h.memory_backend=='github-connector'){b.className='banner ok';
   b.innerHTML=`🟢 <b>Memory lives outside this Sprite.</b> Long-term memory is written through the
   Sprites <b>GitHub connector</b> gateway into <code>${esc(h.state_path)}</code> in
   <code>${esc(h.repo)}</code>. The GitHub credential never enters the Sprite.
@@ -315,7 +346,7 @@ async function tell(){const text=$('interest').value.trim();if(!text)return;
  if(!$('consent').checked){$('tell-result').textContent=
   'Not saved — tick the consent box if you want me to remember this. You can still explore below.';
   explore(text);return;}
- const d=await api('/api/memories',{text,kind:'interest'});
+ const d=await api('/api/memories',{text,kind:'interest',consent:true});
  $('tell-result').innerHTML=d.ok?`🌱 Remembered via <b>${esc(d.backend)}</b> at ${esc(d.memory.created_at)}.
   ${d.commit?`Commit: <a href="${esc(d.commit)}">${esc(d.commit)}</a>`:''}
   Now restart the session and press “Recall fresh” — I will still know.`:'Save failed: '+esc(d.error);
@@ -359,10 +390,22 @@ class H(BaseHTTPRequestHandler):
     def _send(self, body, ctype="application/json", code=200):
         b = body.encode() if isinstance(body, str) else body
         self.send_response(code); self.send_header("Content-Type", ctype)
+        if getattr(self, "_new_cookie", None):
+            self.send_header("Set-Cookie",
+                f"hfl_session={self._new_cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SANDBOX_TTL}")
         self.send_header("Content-Length", str(len(b))); self.end_headers()
         self.wfile.write(b)
     def _json(self, obj, code=200):
         self._send(json.dumps(obj, ensure_ascii=False), code=code)
+    def _session(self):
+        """In sandbox mode return (state, new_cookie_value_or_None); else (None, None)."""
+        if not PUBLIC_SANDBOX: return None, None
+        sid = None
+        for part in (self.headers.get("Cookie") or "").split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == "hfl_session": sid = v
+        state, new = sandbox_state(sid)
+        return state, (new if isinstance(new, str) else None)
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
         try: return json.loads(self.rfile.read(n) or b"{}")
@@ -370,22 +413,23 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         p = urlparse(self.path)
+        sandbox, self._new_cookie = self._session()
         try:
             if p.path == "/health":
-                gw = github_gateway()
+                gw = None if PUBLIC_SANDBOX else github_gateway()
                 self._json({"ok": True, "app": "HFL — First Light Keeper",
-                            "memory_backend": "github-connector" if gw else "local-file",
+                            "memory_backend": "public-sandbox" if PUBLIC_SANDBOX else ("github-connector" if gw else "local-file"),
                             "repo": GITHUB_REPO, "state_path": STATE_PATH})
             elif p.path == "/api/world":
                 self._json(WORLD)
             elif p.path == "/api/memories":
-                state, backend, _ = load_state()  # always fresh from connector
+                state, backend = (sandbox, "public-sandbox") if sandbox is not None else load_state()[:2]
                 self._json({"memories": state["memories"], "backend": backend,
                             "recalled_at": now(),
                             "commit": (f"https://github.com/{GITHUB_REPO}/commits/HEAD/{STATE_PATH}"
                                        if backend == "github-connector" else None)})
             elif p.path == "/api/creations":
-                state, backend, _ = load_state()
+                state, backend = (sandbox, "public-sandbox") if sandbox is not None else load_state()[:2]
                 self._json({"creations": state["creations"], "backend": backend})
             else:
                 self._send(PAGE.replace("__CSS__", CSS), "text/html; charset=utf-8")
@@ -394,23 +438,28 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p, body = urlparse(self.path), self._body()
+        sandbox, self._new_cookie = self._session()
         try:
             if p.path == "/api/memories":
+                if body.get("consent") is not True:
+                    return self._json({"ok": False, "error": "explicit consent required"}, 403)
                 text = (body.get("text") or "").strip()[:2000]
                 if not text: return self._json({"ok": False, "error": "empty"}, 400)
+                if sandbox is not None and len(sandbox["memories"]) >= 20:
+                    return self._json({"ok": False, "error": "sandbox memory limit (20) reached"}, 429)
                 mem = {"id": new_id("mem", text), "text": text,
                        "kind": body.get("kind", "interest"), "created_at": now(),
                        "source": "user told the Keeper in First Light City (consented)"}
                 _, backend, commit = mutate(f"HFL memory: {text[:60]}",
-                    lambda s: s["memories"].append(mem))
+                    lambda s: s["memories"].append(mem), sandbox)
                 self._json({"ok": True, "memory": mem, "backend": backend, "commit": commit})
             elif p.path == "/api/memories/delete":
                 mid = body.get("id")
                 removed, backend, commit = mutate(f"HFL forget memory {mid}",
-                    lambda s: s.update(memories=[m for m in s["memories"] if m["id"] != mid]) or True)
+                    lambda s: s.update(memories=[m for m in s["memories"] if m["id"] != mid]) or True, sandbox)
                 self._json({"ok": True, "backend": backend, "commit": commit})
             elif p.path == "/api/explore":
-                state, backend, _ = load_state()
+                state, backend = (sandbox, "public-sandbox") if sandbox is not None else load_state()[:2]
                 texts = [m["text"] for m in state["memories"]] + [body.get("text") or ""]
                 paths, matched = recommend(texts)
                 self._json({"paths": paths, "matched_memory": matched, "backend": backend,
@@ -429,10 +478,16 @@ class H(BaseHTTPRequestHandler):
                 c = {"id": new_id("work", title), "title": title, "body": text,
                      "created_at": now(), "updated_at": now(),
                      "versions": [{"v": 1, "body": text, "ts": now()}]}
+                if sandbox is not None and len(sandbox["creations"]) >= 10:
+                    return self._json({"ok": False, "error": "sandbox works limit (10) reached"}, 429)
                 _, backend, commit = mutate(f"HFL creation created: {title}",
-                    lambda s: s["creations"].append(c))
+                    lambda s: s["creations"].append(c), sandbox)
                 self._json({"ok": True, "creation": c, "backend": backend, "commit": commit})
             elif p.path == "/api/creations/save":
+                if sandbox is not None:
+                    cur = next((x for x in sandbox["creations"] if x["id"] == body.get("id")), None)
+                    if cur and len(cur["versions"]) >= 50:
+                        return self._json({"ok": False, "error": "sandbox version limit (50) reached"}, 429)
                 def save(s):
                     c = next(x for x in s["creations"] if x["id"] == body.get("id"))
                     c["title"] = (body.get("title") or c["title"])[:120]
@@ -440,12 +495,12 @@ class H(BaseHTTPRequestHandler):
                     c["updated_at"] = now()
                     c["versions"].append({"v": len(c["versions"]) + 1, "body": c["body"], "ts": now()})
                     return c
-                c, backend, commit = mutate("HFL creation saved (new version)", save)
+                c, backend, commit = mutate("HFL creation saved (new version)", save, sandbox)
                 self._json({"ok": True, "creation": c, "backend": backend, "commit": commit})
             elif p.path == "/api/creations/delete":
                 cid = body.get("id")
                 _, backend, commit = mutate(f"HFL creation deleted {cid}",
-                    lambda s: s.update(creations=[c for c in s["creations"] if c["id"] != cid]) or True)
+                    lambda s: s.update(creations=[c for c in s["creations"] if c["id"] != cid]) or True, sandbox)
                 self._json({"ok": True, "backend": backend, "commit": commit})
             else:
                 self._json({"ok": False, "error": "not found"}, 404)
@@ -456,5 +511,5 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"HFL — First Light Keeper listening on {PORT} "
-          f"(memory: {'github-connector' if github_gateway() else 'local-file'})", flush=True)
+          f"(memory: {'public-sandbox' if PUBLIC_SANDBOX else ('github-connector' if github_gateway() else 'local-file')})", flush=True)
     ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()
