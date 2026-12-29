@@ -1,4 +1,4 @@
-# HFL — Acceptance checklist (2026-12-27)
+# HFL — Acceptance checklist (updated 2026-12-29, public sandbox deployed)
 
 Tested by the builder agent via API calls inside the Sprite. Automated/API
 results are not claimed as human-experience results.
@@ -23,9 +23,14 @@ results are not claimed as human-experience results.
   AI matched 3 paths), labeled rule-based demo, no model call.
 - [x] PASS — Creation loop: join Golden Record 2026 → draft `work-1c992641f7`
   → edited → saved as version 2 → reopened after restart, persisted.
-- [ ] NOT TESTED — Full Sprite suspend→wake cycle recall (service restart
-  tested; sprite left to idle-sleep to preserve the $1 credit).
-- [ ] NOT TESTED — Public demo URL (kept authenticated, owner's decision).
+- [ ] NOT TESTED — Full Sprite suspend→wake cycle recall in owner mode
+  (service restart tested; sprite left to idle-sleep to preserve credit).
+- [x] PASS — Public sandbox deployed 2026-12-29: `HFL_PUBLIC_SANDBOX=1`,
+  URL auth public, `/health` reports `memory_backend: public-sandbox`.
+  Two independent visitor sessions wrote memories/creations online and
+  could not see each other; owner demo memories were not exposed;
+  writes returned `commit: None` (no GitHub commit produced).
+  Server-side consent enforced: saving without `consent:true` → 403.
 
 ## Product
 - [x] PASS (API/content level) — First screen: today's opening, 5 places
@@ -37,13 +42,15 @@ results are not claimed as human-experience results.
 ## Safety
 - [x] PASS — No plaintext secrets; no paid calls; ¥0 spent; no card.
 - [x] PASS — AI/rule-generated content labeled; FACT/SPECULATION/GENERATED.
-- [x] PASS — Nothing published publicly; no X post; no contest submission.
+- [x] PASS — Public link is sandbox-only (owner-authorized 2026-12-29);
+  no X post; no contest submission yet.
 - [!] NOTE — Demo repo is public, so saved memories are public; UI warns
   users not to store secrets. A private memory repo is the production fix.
 
 ## Not done yet
-- Demo video, X post, final submission (owner confirmation, by Dec 31 eve).
-- Public demo link decision (owner).
+- X post and final submission (owner confirmation, by Dec 31 eve).
+  Demo video recorded 2026-12-27 (70.8s, real connector commit +
+  service-restart recall).
 - Optional: rename/repolicy so the sprite can be called `hfl-first-light`
   (requires owner changing connector access policy in the dashboard).
 - Optional: real model behind exploration (needs owner-authorized key/budget);
