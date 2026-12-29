@@ -7,7 +7,7 @@ explore the unknown, and grows a persistent creative world — **First Light
 City （初光之城）** — around you. No streaks, no rankings, no tasks you must
 finish. You don't work for the AI; the Keeper works for your curiosity.
 
-Built from scratch during **Fly.io Hack-mas 2026** (Dec 26, 2026 – Jan 1, 2027).
+Adapted and extended during **Fly.io Hack-mas 2026** (Dec 26, 2026 – Jan 1, 2027).
 
 ## How it works
 
@@ -72,8 +72,17 @@ PORT=8080 GITHUB_REPO=owner/repo python3 app.py   # stdlib only, zero deps
 ```
 
 In the Sprite it runs as the `http` service (`restart=always`, port 8080).
-Demo URL stays authenticated until the owner chooses to make it public.
+Public demo (sandbox mode): https://santas-bounty-elf-hfl-calvc.sprites.app
 
 ## Acceptance checklist
 
 See `ACCEPTANCE.md` — PASS / FAIL / NOT TESTED, honestly marked.
+
+### Public judge sandbox
+
+With `HFL_PUBLIC_SANDBOX=1`, the public demo link runs in sandbox mode:
+each visitor gets an isolated in-browser session (seeded with one clearly
+labeled demo memory), visitor memories/creations never reach the GitHub
+connector, and the owner's real memories are neither read nor shown. The UI
+banner says so plainly and points to the demo video for real cross-restart
+persistence. With the switch off, behavior is owner mode as described above.
