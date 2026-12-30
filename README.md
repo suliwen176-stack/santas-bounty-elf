@@ -36,6 +36,10 @@ sprite-env services create http --cmd python3 --args app.py --http-port 8080 --d
 
 Set `GITHUB_REPO=owner/repo` on the service after authorizing the GitHub connector, and approvals will create real issues.
 
+## Public demo mode
+
+The public demo URL runs with `ELF_PUBLIC_DEMO=1`: visitors can view the ranked brief and scores, and *Approve* only previews the issue draft — it never calls the GitHub connector and never writes the decision log (hidden in this mode). Real approvals happen only in owner mode. `/health` reports `{"ok":true,"mode":"public-demo"}`.
+
 ## Safety by design
 
 Research and preparation are automatic. Registration, spending, public posting, and final submission are decision gates that always need the owner's explicit OK. That boundary isn't a limitation — it's the product.
