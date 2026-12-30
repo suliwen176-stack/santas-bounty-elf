@@ -15,6 +15,10 @@ LOG_PATH = os.path.join(BASE, "decisions.json")
 WEIGHTS = {"prize": 25, "eligibility": 20, "effort": 20, "deadline": 10, "credibility": 15, "cost": 10}
 GATEWAY_LIST = "http://sprite.internal/v1/gateway/list"
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "")  # e.g. owner/repo, set after connector auth
+# Public demo mode (ELF_PUBLIC_DEMO=1): visitors can view rankings/scores and
+# preview an issue draft, but Approve NEVER calls the GitHub connector and
+# NEVER writes the decision log. Owner mode (default) keeps real behavior.
+PUBLIC_DEMO = os.environ.get("ELF_PUBLIC_DEMO", "") == "1"
 
 def score(opp):
     total = sum(min(opp["scores"].get(k, 0), w) for k, w in WEIGHTS.items())
@@ -77,6 +81,11 @@ def approve(opp):
     """Approval gate: only creates a GitHub issue if connector connected + repo set.
     Otherwise returns an honest not-connected state with a draft. Never fakes success."""
     draft = issue_draft(opp)
+    if PUBLIC_DEMO:
+        # Hard gate: no connector call, no decision-log write in public mode.
+        return {"status": "public_demo_draft",
+                "message": "Public demo mode: this is the issue draft the elf would create for its owner. Nothing was created and nothing was logged — real approvals only happen in owner mode.",
+                "draft": draft}
     gw = github_connection()
     if not gw:
         result = {"status": "connector_not_connected",
@@ -124,7 +133,8 @@ pre{background:#222;color:#7CFC00;padding:14px;border-radius:12px;white-space:pr
 def opp_card(o, approve_btn=True):
     dims = " · ".join(f"{k} {o['scores'][k]}/{w}" for k, w in WEIGHTS.items())
     veto = "".join(f"<p>🚫 <b>Hard veto:</b> {html.escape(v)}</p>" for v in o.get("vetoes", []))
-    btn = f'<form method="post" action="/approve?id={o["id"]}"><button>✅ Approve — create GitHub issue</button></form>' if approve_btn and o["verdict"] != "skip" else ""
+    label = "✅ Approve (public demo) — preview issue draft" if PUBLIC_DEMO else "✅ Approve — create GitHub issue"
+    btn = f'<form method="post" action="/approve?id={o["id"]}"><button>{label}</button></form>' if approve_btn and o["verdict"] != "skip" else ""
     return f"""<div class="card {'skip' if o['verdict']=='skip' else ''}">
 <span class="score">{o['total']}</span>/100 <span class="badge {'skipb' if o['verdict']=='skip' else o['verdict']}">{o['verdict'].upper()}</span>
 <h3>{html.escape(o['name'])}</h3>
@@ -135,16 +145,22 @@ def page(result=None):
     ops = ranked()
     top3 = [o for o in ops if o["verdict"] != "skip"][:3]
     skips = [o for o in ops if o["verdict"] == "skip"]
-    led = DATA["ledger"]; log = read_log()
-    gh = github_connection()
-    gh_state = "🟢 GitHub connector connected" if gh else "🟡 GitHub connector not connected yet — approvals generate an issue draft instead of creating one."
+    led = DATA["ledger"]; log = [] if PUBLIC_DEMO else read_log()
+    if PUBLIC_DEMO:
+        gh_state = "🧪 PUBLIC DEMO MODE — rankings and scores are live; Approve only previews an issue draft. Visitors cannot create GitHub issues or write the decision log; that only happens in owner mode via the Sprites GitHub connector."
+    else:
+        gh = github_connection()
+        gh_state = "🟢 GitHub connector connected" if gh else "🟡 GitHub connector not connected yet — approvals generate an issue draft instead of creating one."
     result_html = ""
     if result:
         result_html = f"""<div class="card"><h2>Approval result: {html.escape(result['status'])}</h2>
 <p>{html.escape(result['message'])}</p>
 {f'<p><a href="{html.escape(result["issue_url"])}">{html.escape(result["issue_url"])}</a></p>' if result.get('issue_url') else ''}
 <pre>{html.escape(result['draft'])}</pre></div>"""
-    log_rows = "".join(f"<tr><td>{html.escape(str(e.get('ts',''))[:19])}</td><td>{html.escape(str(e.get('opportunity','')))}</td><td>{e.get('predicted_score','')}</td><td>{html.escape(str(e.get('result','')))}</td></tr>" for e in log[-10:]) or '<tr><td colspan="4">No decisions logged yet — approve one above.</td></tr>'
+    if PUBLIC_DEMO:
+        log_rows = '<tr><td colspan="4">Decision log is owner-only and hidden in public demo mode.</td></tr>'
+    else:
+        log_rows = "".join(f"<tr><td>{html.escape(str(e.get('ts',''))[:19])}</td><td>{html.escape(str(e.get('opportunity','')))}</td><td>{e.get('predicted_score','')}</td><td>{html.escape(str(e.get('result','')))}</td></tr>" for e in log[-10:]) or '<tr><td colspan="4">No decisions logged yet — approve one above.</td></tr>'
     return f"""<!doctype html><html><head><meta charset="utf-8"><title>Santa's Bounty Elf</title><style>{CSS}</style></head><body><div class="wrap">
 <h1>🎄 Santa's Bounty Elf 🧝</h1>
 <p><b>I hunt hackathons &amp; bounties while my owner sleeps, score them against their skills, time and budget — and I never register, spend, or submit without approval.</b></p>
@@ -165,9 +181,10 @@ class H(BaseHTTPRequestHandler):
         p = urlparse(self.path)
         if p.path == "/api/opportunities":
             self._send(json.dumps({"opportunities": ranked(), "ledger": DATA["ledger"],
-                                   "github_connected": bool(github_connection())}, ensure_ascii=False), "application/json")
+                                   "mode": "public-demo" if PUBLIC_DEMO else "owner",
+                                   "github_connected": False if PUBLIC_DEMO else bool(github_connection())}, ensure_ascii=False), "application/json")
         elif p.path == "/health":
-            self._send('{"ok":true}', "application/json")
+            self._send(json.dumps({"ok": True, "mode": "public-demo" if PUBLIC_DEMO else "owner"}), "application/json")
         else:
             self._send(page(), "text/html; charset=utf-8")
     def do_POST(self):
