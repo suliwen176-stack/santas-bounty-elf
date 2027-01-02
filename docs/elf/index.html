@@ -1,0 +1,91 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Santa's Bounty Elf (Static Demo)</title><style>
+body{font-family:'Comic Sans MS','Chalkboard SE',cursive,sans-serif;background:repeating-linear-gradient(45deg,#0a5c2e 0 40px,#c0392b 40px 80px,#f7e017 80px 90px);margin:0;padding:24px;color:#222}
+.wrap{max-width:920px;margin:auto;background:#fff8e7;border:8px dashed #c0392b;border-radius:24px;padding:28px;box-shadow:0 0 0 6px #0a5c2e,0 12px 40px rgba(0,0,0,.5)}
+h1{color:#c0392b;text-shadow:2px 2px #f7e017;font-size:42px;margin:0}
+h2{color:#0a5c2e;border-bottom:4px dotted #c0392b;padding-bottom:6px}
+.card{background:#fff;border:3px solid #0a5c2e;border-radius:16px;padding:16px;margin:12px 0}
+.skip{border-color:#999;background:#f2f2f2}
+.badge{display:inline-block;padding:2px 12px;border-radius:999px;color:#fff;font-weight:bold}
+.join{background:#0a5c2e}.watch{background:#e67e22}.skipb{background:#888}
+.score{font-size:34px;font-weight:bold;color:#c0392b}
+button{background:#c0392b;color:#fff;border:3px solid #f7e017;border-radius:999px;padding:10px 22px;font-size:16px;cursor:pointer;font-family:inherit}
+button:hover{background:#0a5c2e}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px 8px;text-align:left}
+pre{background:#222;color:#7CFC00;padding:14px;border-radius:12px;white-space:pre-wrap}
+.ledger{font-size:20px;background:#f7e017;border-radius:12px;padding:12px;text-align:center;font-weight:bold}
+.small{color:#555;font-size:14px}
+</style></head>
+<body><div class="wrap">
+<h1>🎄 Santa's Bounty Elf 🧝</h1>
+<p><b>I hunt hackathons &amp; bounties while my owner sleeps, score them against their
+skills, time and budget — and I never register, spend, or submit without approval.</b></p>
+<p class="small">🧪 <b>STATIC DEMO.</b> The original lived in a Fly.io Sprite; the $1 welcome
+credit ran out on Jan 2, 2027, so this mirror runs entirely in your browser with the same
+data and scoring rules. Rankings and scores are computed live below; Approve only previews
+the issue draft — nothing is created or logged. In owner mode, approval created a real
+GitHub issue through the Sprites connector.</p>
+<div class="ledger" id="ledger"></div>
+<div id="result"></div>
+<h2>🌅 Morning brief — top 3</h2><div id="top3"></div>
+<h2>📋 Full ranked list</h2><div id="full"></div>
+<h2>🚫 Skip spotlight — the elf avoids traps</h2><div id="skips"></div>
+<h2>🔁 Learning loop — predictions vs reality</h2>
+<p>Every approval logs the predicted score; after each contest we record actual
+hours/income and re-tune the weights. Santa Auditions was predicted tempting but
+vetoed on cost — ledger stayed ¥0.</p>
+<table><tr><th>When (UTC)</th><th>Opportunity</th><th>Predicted</th><th>Result</th></tr>
+<tr><td colspan="4">Decision log is owner-only and hidden in the static demo.</td></tr></table>
+<p class="small">Scoring: prize 25 · eligibility 20 · effort 20 · deadline 10 ·
+credibility 15 · cost 10. Join ≥70, watch 45–69, skip &lt;45 or any hard veto
+(deposit/invite-code schemes, AI banned, hard ineligibility, contradictory organizer
+info, over budget cap). Deterministic rules — no paid model needed. Originally living
+in a Fly.io Sprite for Hack-mas 2026. 🧶 Ugliest Sweater Award, here we come.<br>
+<a href="../">both demos</a> · <a href="https://github.com/suliwen176-stack/santas-bounty-elf">source</a> ·
+<a href="https://x.com/Saki6jysf/status/2138215433991864558">X post</a></p>
+</div><script>
+const DATA={"ledger": {"budget_cap_cny": 1000, "earned_cny": 0, "goal_cny": 10000, "spent_cny": 0}, "opportunities": [{"deadline": "2027-01-15", "est_cost_cny": 0, "est_hours": 25, "id": "aws-amplify", "name": "AWS Amplify Your Ideas", "prize": "5 categories: $15,000 winner / $5,000 runner-up each", "reason": "Many cash prizes; mainland China not on exclusion list; must be unpublished original work, needs a fresh angle.", "scores": {"cost": 6, "credibility": 15, "deadline": 7, "effort": 15, "eligibility": 18, "prize": 22}, "vetoes": []}, {"deadline": "2027-01-25", "est_cost_cny": 50, "est_hours": 30, "id": "twilio-voice", "name": "Twilio Voice AI Hackathon", "prize": "$30,000 pool, 10 cash prizes", "reason": "Staggered after AWS; reuses agent experience; LLM API cost must be estimated first.", "scores": {"cost": 4, "credibility": 14, "deadline": 8, "effort": 12, "eligibility": 18, "prize": 18}, "vetoes": []}, {"deadline": "2027-01-17", "est_cost_cny": 0, "est_hours": 25, "id": "contextcon", "name": "ContextCon: Remember Everything", "prize": "$10,000 pool", "reason": "Globally open, but deadline collides with AWS — do not run in parallel.", "scores": {"cost": 5, "credibility": 13, "deadline": 6, "effort": 11, "eligibility": 19, "prize": 14}, "vetoes": []}, {"deadline": "2027-02-15", "est_cost_cny": 0, "est_hours": 20, "id": "eng-intelligence", "name": "2nd International Engineering Intelligence Contest", "prize": "¥100,000 total pool", "reason": "Solo developers welcome, programming-heavy; prize density is average.", "scores": {"cost": 5, "credibility": 10, "deadline": 8, "effort": 13, "eligibility": 17, "prize": 13}, "vetoes": []}, {"deadline": "2027-02-28", "est_cost_cny": 100, "est_hours": 80, "id": "tiktok-ai", "name": "TikTok Global AI Creation Contest", "prize": "$500,000 cash pool", "reason": "Huge pool but needs English AI mini-series, 2+ episodes, 20+ minutes — effort/advantage mismatch.", "scores": {"cost": 4, "credibility": 8, "deadline": 6, "effort": 2, "eligibility": 12, "prize": 20}, "vetoes": []}, {"deadline": "2027-03-31", "est_cost_cny": 50, "est_hours": 40, "id": "zijin-aigc", "name": "Zijin Award · AIGC Creative Contest", "prize": "See official rules", "reason": "AI video direction, not the current main line.", "scores": {"cost": 4, "credibility": 6, "deadline": 7, "effort": 6, "eligibility": 15, "prize": 12}, "vetoes": []}, {"deadline": "claimed 2026-12-31", "est_cost_cny": 0, "est_hours": 20, "id": "zyrelyx", "name": "Zyrelyx Global AI Hackathon", "prize": "claimed $15,000", "reason": "Hard veto: contradictory rules, unclear organizer background.", "scores": {"cost": 5, "credibility": 0, "deadline": 3, "effort": 10, "eligibility": 5, "prize": 10}, "vetoes": ["Organizer info contradicts itself across pages (deadline & eligibility) and cannot be verified"]}, {"deadline": "2026-12-25", "est_cost_cny": 115, "est_hours": 10, "id": "santa-auditions", "name": "Santa Auditions (Magnific)", "prize": "$50,000", "reason": "Hard veto by budget rule: walked away, ledger stayed at ¥0 spent. Proof the elf avoids traps.", "scores": {"cost": 0, "credibility": 12, "deadline": 2, "effort": 8, "eligibility": 16, "prize": 18}, "vetoes": ["Cost over stage-1 cap: cheapest workable plan ≈¥115+ vs ¥100 hard limit — owner chose to walk away"]}], "owner_profile": {"age_18_plus": true, "budget_cny": 1000, "hours_per_week_assumption": 10, "region": "mainland China", "skills": ["AI automation", "cross-border packaging procurement intelligence", "SME finance consulting"], "stage1_cap_cny": 100}};
+const WEIGHTS={prize:25,eligibility:20,effort:20,deadline:10,credibility:15,cost:10};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function score(o){const t=Object.entries(WEIGHTS).reduce((a,[k,w])=>a+Math.min(o.scores[k]||0,w),0);
+ const v=o.vetoes&&o.vetoes.length?'skip':t>=70?'join':t>=45?'watch':'skip';return[t,v];}
+function ranked(){return DATA.opportunities.map(o=>{const[t,v]=score(o);
+ return{...o,total:t,verdict:v};}).sort((a,b)=>(a.verdict=='skip')-(b.verdict=='skip')||b.total-a.total);}
+function card(o,btn=true){const dims=Object.entries(WEIGHTS)
+  .map(([k,w])=>`${k} ${o.scores[k]}/${w}`).join(' · ');
+ const veto=(o.vetoes||[]).map(v=>`<p>🚫 <b>Hard veto:</b> ${esc(v)}</p>`).join('');
+ const b=btn&&o.verdict!='skip'
+  ?`<button onclick="approve('${o.id}')">✅ Approve (static demo) — preview issue draft</button>`:'';
+ return `<div class="card ${o.verdict=='skip'?'skip':''}">
+ <span class="score">${o.total}</span>/100
+ <span class="badge ${o.verdict=='skip'?'skipb':o.verdict}">${o.verdict.toUpperCase()}</span>
+ <h3>${esc(o.name)}</h3>
+ <p>🏆 ${esc(o.prize)} · ⏰ Deadline ${esc(o.deadline)} · ⏳ ~${o.est_hours}h · 💸 est. ¥${o.est_cost_cny}</p>
+ <p>${esc(o.reason)}</p>${veto}<p class="small">${dims}</p>${b}</div>`;}
+function draft(o){return `Title: [${o.verdict.toUpperCase()} ${o.total}/100] ${o.name} — deadline ${o.deadline}
+
+Prize: ${o.prize}
+Why: ${o.reason}
+Estimated effort: ~${o.est_hours}h · Estimated cost: ¥${o.est_cost_cny}
+
+Checklist:
+- [ ] Re-verify official rules & eligibility
+- [ ] Confirm budget (stage-1 cap ¥100) with owner
+- [ ] Build MVP
+- [ ] Record demo
+- [ ] Owner approval before any registration / spending / submission
+`;}
+function approve(id){const o=ranked().find(x=>x.id===id);if(!o)return;
+ $('result').innerHTML=`<div class="card"><h2>Approval result: static_demo_draft</h2>
+ <p>Static demo: this is the issue draft the elf would create for its owner.
+ Nothing was created and nothing was logged — real approvals only happen in owner mode.</p>
+ <pre>${esc(draft(o))}</pre></div>`;
+ window.scrollTo(0,0);}
+const ops=ranked(), led=DATA.ledger;
+$('ledger').textContent=`💰 Ledger: spent ¥${led.spent_cny} · earned ¥${led.earned_cny} · budget cap ¥${led.budget_cap_cny} → goal ¥${led.goal_cny} (only money actually received counts)`;
+$('top3').innerHTML=ops.filter(o=>o.verdict!='skip').slice(0,3).map(o=>card(o)).join('');
+$('full').innerHTML=ops.map(o=>card(o)).join('');
+$('skips').innerHTML=ops.filter(o=>o.verdict=='skip').map(o=>card(o,false)).join('');
+</script></body></html>
